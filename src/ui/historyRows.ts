@@ -10,6 +10,7 @@ import {
   type OptimizeDepth,
 } from '../config'
 import { catalogFor } from '../i18n'
+import { isRemoteAgentConversation } from '../usage/conversationId'
 import { DEFAULT_LOCALE, parseLocale, type Locale } from '../locale'
 import { billingCycleStartIso, parseHistoryFromDate } from '../historyFromDate'
 import type { ForecastWindow } from '../forecastWindow'
@@ -273,7 +274,7 @@ function isCliCursorQuery(
   titles: Readonly<Record<string, string>> | undefined,
 ): boolean {
   const id = query.conversationId?.trim() ?? ''
-  if (id === '') {
+  if (id === '' || isRemoteAgentConversation(id)) {
     return false
   }
   const title = conversationTitleForQuery(query, titles)

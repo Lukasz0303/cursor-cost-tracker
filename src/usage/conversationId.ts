@@ -4,6 +4,8 @@ const ID_KEYS = [
   'composerId',
   'threadId',
   'chatId',
+  'cloudAgentId',
+  'cloud_agent_id',
 ] as const
 
 /** Longer than this is treated as absent so a blob cannot become a group key. */
@@ -34,4 +36,9 @@ export function pickConversationId(event: unknown): string | undefined {
     return trimmed
   }
   return undefined
+}
+
+/** Cloud agents and Grok Bot sessions are separate from local CLI threads. */
+export function isRemoteAgentConversation(id: string): boolean {
+  return id.startsWith('bc-') || id.startsWith('sand-subagent-') || id.startsWith('dream-')
 }

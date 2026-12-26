@@ -10,6 +10,8 @@ export type UsageQuery = {
   cacheReadTokens: number
   /** Present only when the usage event carried a conversation id. */
   conversationId?: string
+  conversationTitle?: string
+  cloudAgentId?: string
 }
 
 export type SpendDisplay = 'usd' | 'percent'

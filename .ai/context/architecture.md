@@ -75,6 +75,9 @@ The token **never** goes to the webview.
 | `src/usage/groupConversations.ts` | Group by conversation id (Optimize brief) and by normalized title (queries table); no time-gap guessing |
 | `src/usage/conversationTitles.ts` | Local title for the brief |
 | `src/usage/readConversationTitles.ts` | Index keys + header name; no chat body |
+| `src/usage/cloudConversationTitles.ts` | Local and remote Cursor Project, cloud agent, and subagent titles; caches title metadata per account |
+| `src/usage/conversationTitleHistory.ts` | Additional local title metadata from Cursor history, workspaces, profiles, CLI, and agent hosts |
+| `src/usage/remoteConversationTitles.ts` | Shared conversation and Grok Bot titles; retains resolved titles per account |
 | `src/support/` | Write-a-message draft, FormSubmit POST, nickname, published comments |
 | `src/supportLinks.ts` | Buy Me a Coffee URL; GitHub Sponsors URL + tiers (hidden in UI until the URL is set) |
 | `src/leaderboard/` + `src/unlock/` | Gated tab. Hidden until unlocked. Do not document it in README, CHANGELOG, `site/`, or `package.json` |
