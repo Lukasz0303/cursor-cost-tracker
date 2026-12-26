@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import type { Database, SqlValue } from 'sql.js'
 import * as vscode from 'vscode'
 import { buildCodexCsv } from '../openaiHistory/exportCsv'
@@ -135,6 +135,13 @@ import { watchOptimizeSavingsFile } from './optimizeSavingsFile'
 import type { HistoryTab } from './statusBarView'
 
 const VIEW_TYPE = 'cursorCost.history'
+
+function activeConversationDb(uri: vscode.Uri | undefined): { activeDbPath?: string } {
+  if (uri === undefined || uri.scheme !== 'file') return {}
+  const storage = dirname(uri.fsPath)
+  if (basename(storage) !== 'globalStorage') return {}
+  return { activeDbPath: join(storage, 'state.vscdb') }
+}
 const HISTORY_TABS: HistoryTab[] = [
   'queries',
   'stats',
@@ -444,6 +451,8 @@ export class HistoryPanel {
       panel: this.panel,
       service: this.service,
       workspaceState: this.workspaceState,
+      globalState: this.globalState,
+      ...activeConversationDb(context.globalStorageUri),
       panelVersion: this.panelVersion,
       catalogForView: () => this.catalogForView(),
       leaderboardUnlocked: () => this.leaderboardUnlocked(),

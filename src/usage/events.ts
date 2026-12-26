@@ -1,4 +1,4 @@
-import { pickConversationId } from './conversationId'
+import { CONVERSATION_ID_MAX, pickConversationId } from './conversationId'
 import type { UsageQuery } from './types'
 import { DEFAULT_HISTORY_LIMIT } from '../historyLimit'
 import {
@@ -85,6 +85,22 @@ export function mapEventToQuery(raw: unknown): UsageQuery | null {
     typeof raw.model === 'string' && raw.model !== '' ? raw.model : null
   const kind = typeof raw.kind === 'string' && raw.kind !== '' ? raw.kind : null
   const conversationId = pickConversationId(raw)
+  const nested = isRecord(raw.conversation) ? raw.conversation : null
+  const title = [
+    raw.conversationTitle,
+    raw.conversation_title,
+    raw.conversationName,
+    raw.conversation_name,
+    raw.cloudAgentName,
+    raw.cloud_agent_name,
+    nested?.title,
+    nested?.name,
+  ].find((value): value is string => typeof value === 'string' && value.trim() !== '')
+  const cloud = raw.cloudAgentId ?? raw.cloud_agent_id
+  const cloudAgentId =
+    typeof cloud === 'string' && cloud.trim() !== '' && cloud.trim().length <= CONVERSATION_ID_MAX
+      ? cloud.trim()
+      : undefined
 
   return {
     timestamp,
@@ -97,6 +113,10 @@ export function mapEventToQuery(raw: unknown): UsageQuery | null {
     cacheWriteTokens: cacheWrite,
     cacheReadTokens: cacheRead,
     ...(conversationId !== undefined ? { conversationId } : {}),
+    ...(conversationId !== undefined && title !== undefined
+      ? { conversationTitle: title.trim().slice(0, 200) }
+      : {}),
+    ...(cloudAgentId !== undefined ? { cloudAgentId } : {}),
   }
 }
 

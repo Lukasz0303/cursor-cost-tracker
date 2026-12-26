@@ -20,9 +20,13 @@ import { nicknameFromCursorEmail } from '../support/nickname'
 import { contextRecord, titleRecord, type ComposerContextMeter } from '../usage/conversationTitles'
 import {
   readConversationLocal,
+  resolveConversationLocal,
   type ConversationLocal,
 } from '../usage/readConversationTitles'
 import { readCursorSession } from '../usage/session'
+import { CloudConversationTitles, type TitleCacheStorage } from '../usage/cloudConversationTitles'
+import { RemoteConversationTitles } from '../usage/remoteConversationTitles'
+import { applyProjectTitleFallbacks } from '../usage/conversationTitleHistory'
 import type { UsageService } from '../usage/service'
 import type { ModelCatalogPayload } from '../pricing/parse'
 import { payloadForSnapshot } from './historyRows'
@@ -36,6 +40,8 @@ export type PanelPublisherDeps = {
   panel: vscode.WebviewPanel
   service: UsageService
   workspaceState: vscode.Memento
+  globalState?: TitleCacheStorage
+  activeDbPath?: string
   panelVersion: string
   catalogForView: () => ModelCatalogPayload | null
   leaderboardUnlocked: () => boolean
@@ -65,12 +71,17 @@ export class PanelPublisher {
     }
   } | null = null
   private optimizeSavingsMarkdown: string | null = null
+  private readonly cloudTitles: CloudConversationTitles
+  private readonly remoteTitles: RemoteConversationTitles
   private conversationTitles: Record<string, string> = {}
   private conversationProjects: Record<string, string> = {}
   private conversationContext: Record<string, ComposerContextMeter> = {}
   private conversationAccountSpend = false
 
-  constructor(private readonly deps: PanelPublisherDeps) {}
+  constructor(private readonly deps: PanelPublisherDeps) {
+    this.cloudTitles = new CloudConversationTitles(deps.globalState)
+    this.remoteTitles = new RemoteConversationTitles(deps.globalState)
+  }
 
   titles(): Readonly<Record<string, string>> {
     return this.conversationTitles
@@ -96,6 +107,8 @@ export class PanelPublisher {
   }
 
   dispose(): void {
+    this.cloudTitles.dispose()
+    this.remoteTitles.dispose()
     this.linesFlight?.abort.abort()
     this.linesFlight = null
   }
@@ -165,7 +178,11 @@ export class PanelPublisher {
         readCursorSession({
           locateWasm: (file) => join(__dirname, file),
         }),
-        readConversationLocal(),
+        readConversationLocal(
+          this.deps.activeDbPath !== undefined
+            ? { activeDbPath: this.deps.activeDbPath }
+            : {},
+        ),
       ])
       if (seq !== this.postDataSeq) {
         return
@@ -175,8 +192,42 @@ export class PanelPublisher {
     if (seq !== this.postDataSeq) {
       return
     }
-    this.conversationTitles = titleRecord(local.titles)
-    this.conversationProjects = titleRecord(local.projects)
+    const cookie = session.ok ? session.cookie : null
+    const remote = this.cloudTitles.current(cookie)
+    const resolved = resolveConversationLocal(local, remote, false)
+    const titles = new Map(resolved.titles)
+    const additional = this.remoteTitles.current(cookie)
+    const ids = [
+      ...new Set(
+        queries.flatMap((query) =>
+          [query.conversationId, query.cloudAgentId].filter(
+            (id): id is string => id !== undefined && id !== '',
+          ),
+        ),
+      ),
+    ]
+    const missing = ids.filter((id) => !titles.has(id))
+    for (const query of queries) {
+      const id = query.conversationId
+      if (id === undefined || titles.has(id)) continue
+      const title =
+        query.conversationTitle ??
+        (query.cloudAgentId !== undefined
+          ? titles.get(query.cloudAgentId) ?? additional.get(query.cloudAgentId)
+          : undefined) ??
+        additional.get(id)
+      if (title !== undefined) titles.set(id, title)
+    }
+    for (const [id, title] of additional) {
+      if (!titles.has(id)) titles.set(id, title)
+    }
+    this.remoteTitles.remember(cookie, ids, titles)
+    this.conversationTitles = titleRecord(applyProjectTitleFallbacks(titles, local.history))
+    this.conversationProjects = titleRecord(resolved.projects)
+    if (cookie !== null) {
+      this.cloudTitles.refresh(cookie, ids, () => this.postData(), missing)
+      this.remoteTitles.refresh(cookie, missing, () => this.postData())
+    }
     this.conversationContext = contextRecord(local.context)
     const savedAuthors = parseStoredAuthorChoice(
       this.deps.workspaceState.get(CODE_LINES_AUTHORS_STATE_KEY),

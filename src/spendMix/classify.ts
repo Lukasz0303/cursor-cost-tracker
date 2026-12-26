@@ -3,6 +3,7 @@ import { isGeneratedThreadTitle } from '../openaiHistory/ids'
 import { usageModelKey } from '../pricing/usageMatch'
 import { DEFAULT_SPIKE_TOKEN_THRESHOLD, isSpike } from '../spikes/threshold'
 import { cleanConversationTitle } from '../usage/conversationTitles'
+import { isRemoteAgentConversation } from '../usage/conversationId'
 import { stripModelPrefix } from '../usage/events'
 import type { UsageQuery } from '../usage/types'
 import { isOptimizedQuery, type OptimizedTargets } from '../ui/optimizedTargets'
@@ -189,7 +190,7 @@ function isCliThread(
   titles: Readonly<Record<string, string>>,
 ): boolean {
   const id = conversationId?.trim() ?? ''
-  if (id === '') {
+  if (id === '' || isRemoteAgentConversation(id)) {
     return false
   }
   const raw = titles[id]

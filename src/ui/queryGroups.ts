@@ -10,6 +10,7 @@ import {
   UNGROUPED_CONVERSATION_ID,
 } from '../usage/groupConversations'
 import { stripModelPrefix } from '../usage/parse'
+import { isRemoteAgentConversation } from '../usage/conversationId'
 import type { UsageQuery } from '../usage/types'
 import { emptyOptimizedTargets, isOptimizedQuery, type OptimizedTargets } from './optimizedTargets'
 
@@ -307,6 +308,14 @@ export function toQueryGroups(
     const rawTitle = titleFor(query, titles)
     const title = isGeneratedThreadTitle(rawTitle, id) ? '' : rawTitle
     const group = titleGroupKey(id, title)
+    if (isRemoteAgentConversation(id) && id.length <= 128) {
+      // Project coordinators and workers have separate billed conversations.
+      group.key = `cloud:${id}`
+      if (!group.named) {
+        const short = id.replace(/^(?:sand-subagent-|dream-)/, '')
+        group.label = `#${short.slice(0, id.startsWith('bc-') ? 11 : 8)}`
+      }
+    }
     const existing = buckets.get(group.key)
     if (existing === undefined) {
       buckets.set(group.key, {
